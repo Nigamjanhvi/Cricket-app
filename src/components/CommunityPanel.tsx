@@ -25,6 +25,8 @@ interface CommunityPanelProps {
   token: string | null;
   leaderboard: LeaderboardEntry[];
   messages: ChatEntry[];
+  mode?: 'both' | 'predict' | 'chat';
+  isOffline?: boolean;
   onRequireAuth: () => void;
   onLeaderboardLoaded: (rows: LeaderboardEntry[]) => void;
   onMessagesLoaded: (rows: ChatEntry[]) => void;
@@ -40,6 +42,8 @@ export function CommunityPanel({
   token,
   leaderboard,
   messages,
+  mode = 'both',
+  isOffline = false,
   onRequireAuth,
   onLeaderboardLoaded,
   onMessagesLoaded,
@@ -62,6 +66,7 @@ export function CommunityPanel({
   const [chatBusy, setChatBusy] = useState(false);
 
   useEffect(() => {
+    if (isOffline) return;
     fetch(`/api/matches/${encodeURIComponent(matchId)}/leaderboard`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -75,11 +80,15 @@ export function CommunityPanel({
         if (data?.messages) onMessagesLoaded(data.messages);
       })
       .catch(() => {});
-  }, [matchId, onLeaderboardLoaded, onMessagesLoaded]);
+  }, [matchId, isOffline, onLeaderboardLoaded, onMessagesLoaded]);
 
   const handlePredict = async () => {
     if (!token) {
       onRequireAuth();
+      return;
+    }
+    if (isOffline) {
+      setPredNotice({ kind: 'err', text: 'Offline — reconnect to submit predictions.' });
       return;
     }
     setPredBusy(true);
@@ -118,6 +127,10 @@ export function CommunityPanel({
       onRequireAuth();
       return;
     }
+    if (isOffline) {
+      setChatNotice('Offline — reconnect to send chat messages.');
+      return;
+    }
     const clean = chatText.trim();
     if (!clean) return;
     setChatBusy(true);
@@ -144,11 +157,15 @@ export function CommunityPanel({
     }
   };
 
+  const showPredict = mode === 'both' || mode === 'predict';
+  const showChat = mode === 'both' || mode === 'chat';
+
   return (
-    <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <section className={mode === 'both' ? 'grid grid-cols-1 lg:grid-cols-12 gap-5' : 'space-y-5'}>
       {/* Predictions & Leaderboard */}
-      <div className="lg:col-span-5 space-y-5">
-        <div className="bg-white border border-[#E2E6E3] rounded-xl p-5 space-y-4">
+      {showPredict && (
+      <div className={mode === 'both' ? 'lg:col-span-5 space-y-5' : 'grid grid-cols-1 md:grid-cols-12 gap-5'}>
+        <div className={`${mode === 'both' ? '' : 'md:col-span-5'} bg-white border border-[#E2E6E3] rounded-xl p-5 space-y-4`}>
           <div>
             <h2 className="text-sm font-bold text-[#0E1A15]">Predict Next Over</h2>
             <p className="text-xs text-[#526059]">
@@ -204,7 +221,7 @@ export function CommunityPanel({
           )}
         </div>
 
-        <div className="bg-white border border-[#E2E6E3] rounded-xl overflow-hidden">
+        <div className={`${mode === 'both' ? '' : 'md:col-span-7'} bg-white border border-[#E2E6E3] rounded-xl overflow-hidden`}>
           <div className="px-5 py-3.5 border-b border-[#E2E6E3]">
             <h2 className="text-sm font-bold text-[#0E1A15]">Leaderboard</h2>
           </div>
@@ -238,9 +255,11 @@ export function CommunityPanel({
           )}
         </div>
       </div>
+      )}
 
       {/* Moderated Live Chat */}
-      <div className="lg:col-span-7 bg-white border border-[#E2E6E3] rounded-xl flex flex-col overflow-hidden">
+      {showChat && (
+      <div className={`${mode === 'both' ? 'lg:col-span-7' : ''} bg-white border border-[#E2E6E3] rounded-xl flex flex-col overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-[#E2E6E3]">
           <h2 className="text-sm font-bold text-[#0E1A15]">Fan Chat</h2>
           <p className="text-xs text-[#526059]">
@@ -300,6 +319,7 @@ export function CommunityPanel({
           </div>
         </form>
       </div>
+      )}
     </section>
   );
 }

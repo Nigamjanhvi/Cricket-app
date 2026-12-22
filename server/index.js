@@ -1,4 +1,7 @@
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
+import express from 'express';
 import { createApp } from './src/app.js';
 import { connectDatabase, disconnectDatabase } from './src/config/db.js';
 import { env, isUsingEphemeralJwtSecret } from './src/config/env.js';
@@ -29,6 +32,23 @@ async function bootstrap() {
   });
 
   const app = createApp();
+
+  // Production static asset serving & SPA fallback (ignoring /api and /ws).
+  const clientDistPath = path.resolve(process.cwd(), 'client/dist');
+  const rootDistPath = path.resolve(process.cwd(), 'dist');
+  const staticDir = fs.existsSync(clientDistPath)
+    ? clientDistPath
+    : fs.existsSync(rootDistPath)
+      ? rootDistPath
+      : null;
+
+  if (env.nodeEnv === 'production' && staticDir) {
+    app.use(express.static(staticDir));
+    app.get(/^\/(?!api(?:\/|$)|ws(?:\/|$)).*/, (_req, res) => {
+      res.sendFile(path.join(staticDir, 'index.html'));
+    });
+  }
+
   const server = http.createServer(app);
   const wsHub = createWebSocketHub(server);
 
@@ -36,7 +56,7 @@ async function bootstrap() {
 
   server.listen(env.port, '0.0.0.0', () => {
     console.log(
-      `[krikbuzz] Phase 2 server listening on http://localhost:${env.port} (WS /ws, pubsub: ${pubsub.getMode()})`,
+      `[krikbuzz] Server listening on http://localhost:${env.port} (WS /ws, pubsub: ${pubsub.getMode()})`,
     );
   });
 
