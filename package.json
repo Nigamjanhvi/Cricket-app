@@ -7,6 +7,7 @@
     "dev": "tsx server.ts",
     "server": "node server/index.js",
     "loadtest": "node server/tests/ws-load-test.js",
+    "test:contract": "node --test server/tests/contract.test.js",
     "build": "vite build",
     "start": "node server.ts",
     "preview": "vite preview",
